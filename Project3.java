@@ -150,6 +150,87 @@ public class Project3 {
         return null;
     }
 
+    void split(Node parent, int slot, Node left) throws IOException {
+        Node right = new Node(next++, parent.id);
+        right.count = DEGREE - 1;
+        System.arraycopy(left.keys, DEGREE, right.keys, 0, right.count);
+        System.arraycopy(left.values, DEGREE, right.values, 0, right.count);
+        System.arraycopy(left.children, DEGREE, right.children, 0, DEGREE);
+
+        for (long child : right.children) {
+            if (child != 0) {
+                ByteBuffer field = ByteBuffer.allocate(Long.BYTES);
+                field.putLong(right.id);
+                writeAt(child * BLOCK + Long.BYTES, field);
+            }
+        }
+
+        for (int i = parent.count; i > slot; i--) {
+            parent.keys[i] = parent.keys[i - 1];
+            parent.values[i] = parent.values[i - 1];
+            parent.children[i + 1] = parent.children[i];
+        }
+        parent.keys[slot] = left.keys[DEGREE - 1];
+        parent.values[slot] = left.values[DEGREE - 1];
+        parent.children[slot + 1] = right.id;
+        parent.count++;
+        left.count = DEGREE - 1;
+        java.util.Arrays.fill(left.keys, left.count, MAX_KEYS, 0);
+        java.util.Arrays.fill(left.values, left.count, MAX_KEYS, 0);
+        java.util.Arrays.fill(left.children, DEGREE, MAX_KEYS + 1, 0);
+
+        writeNode(left);
+        writeNode(right);
+        writeNode(parent);
+    }
+
+    void insert(long key, long value) throws IOException {
+        if (search(key) != null) {
+            throw new IllegalArgumentException("Duplicate key: " + Long.toUnsignedString(key));
+        }
+        long oldNext = next;
+        Node node;
+        if (root == 0) {
+            root = next++;
+            node = new Node(root, 0);
+        } else {
+            node = readNode(root, 0);
+            if (node.count == MAX_KEYS) {
+                Node parent = new Node(next++, 0);
+                parent.children[0] = root;
+                node.parent = parent.id;
+                split(parent, 0, node);
+                root = parent.id;
+                node = parent;
+            }
+        }
+
+        while (node.children[0] != 0) {
+            int i = node.position(key);
+            Node child = readNode(node.children[i], node.id);
+            if (child.count == MAX_KEYS) {
+                split(node, i, child);
+                if (Long.compareUnsigned(key, node.keys[i]) > 0) {
+                    child = readNode(node.children[i + 1], node.id);
+                }
+            }
+            node = child;
+        }
+
+        int pos = node.position(key);
+        for (int i = node.count; i > pos; i--) {
+            node.keys[i] = node.keys[i - 1];
+            node.values[i] = node.values[i - 1];
+        }
+        node.keys[pos] = key;
+        node.values[pos] = value;
+        node.count++;
+        writeNode(node);
+        if (next != oldNext) {
+            writeAt(0, header(root, next));
+        }
+    }
+
     static long number(String text) {
         String digits = text.trim();
         if (!digits.matches("[0-9]+")) {
@@ -174,6 +255,10 @@ public class Project3 {
         Path path = Path.of(args[1]);
         if (command.equals("create") && args.length == 2) {
             create(path);
+        } else if (command.equals("insert") && args.length == 4) {
+            try (FileChannel file = FileChannel.open(path, StandardOpenOption.READ, StandardOpenOption.WRITE)) {
+                new Project3(file).insert(number(args[2]), number(args[3]));
+            }
         } else if (command.equals("search") && args.length == 3) {
             try (FileChannel file = FileChannel.open(path, StandardOpenOption.READ)) {
                 Project3 tree = new Project3(file);

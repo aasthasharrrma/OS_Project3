@@ -15,3 +15,9 @@ The user specified Java and supplied the repository URL after the opening entry.
 Compiled with javac --release 11 -Xlint:all. A Python check compared the entire empty file to a separately packed 512-byte header. It then built a leaf with keys 0, 42, and 18446744073709551615. Separate Java search processes found all three values and reported the missing key. Creating over the index failed and left its bytes intact.
 
 Next, split full nodes before descending. Splitting an internal node moves ten children to the new right sibling. Updating each moved child's parent field by seeking to its second eight-byte field avoids loading a fourth node alongside the parent and its two children.
+
+## 9:04 p.m. | Insertion checkpoint
+
+Inserted 2,300 ascending keys using the Java insertion method. A Python decoder followed the child block IDs, checked each parent ID and node's key count, and recovered all 2,300 pairs in order. All 255 nodes were reachable and every leaf was on the fourth level. A new launcher process found 2299,16093 after the writer closed. The reference files are still unavailable, so this checks the supplied file specification independently.
+
+The remaining commands need an ordered walk. A recursive call that holds its parent's node would exceed the memory limit in the four-level tree already tested. Save the block IDs and loop index on descent, release the node, and reread its block on return.
