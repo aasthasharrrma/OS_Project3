@@ -29,3 +29,9 @@ All six commands are in place. A load, print, extract, and reload check returned
 ## 9:06 p.m. | Verification session opening
 
 The ascending insertion check always split along the right edge. It could miss an error shifting a parent that already has children to the right of a split. Test shuffled and descending keys against a sorted map, inspect the resulting bytes independently, and try corrupting valid files. Capture stdout, stderr, and exit status separately so an error cannot pass as a printed pair. Check the ZIP from a fresh directory after writing the run instructions.
+
+## 9:08 p.m. | Independent test results
+
+All eight local test groups passed. Each insertion order used 7,000 keys. The decoder checked every ID, parent link, record count, value, child range through ordered traversal, and leaf depth. Extracting each tree and loading the CSV into a new one reproduced every pair. The corruption tests changed fields on disk and checked that a failed insert preserved the damaged input. Twelve concurrent launcher processes inserted distinct keys into one file, and all twelve pairs survived.
+
+The Python harness starts a separate process for each CLI call. It reads normal output and diagnostics through separate pipes and waits for each exit code. This caught a distinction a text-only test would miss: searching an empty index must fail, while printing that index succeeds with the same empty stdout.
