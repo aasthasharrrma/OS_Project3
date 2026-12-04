@@ -7,9 +7,12 @@ import java.io.Writer;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.Arrays;
 
 public class Project3 {
     static final int BLOCK = 512;
@@ -175,9 +178,9 @@ public class Project3 {
         parent.children[slot + 1] = right.id;
         parent.count++;
         left.count = DEGREE - 1;
-        java.util.Arrays.fill(left.keys, left.count, MAX_KEYS, 0);
-        java.util.Arrays.fill(left.values, left.count, MAX_KEYS, 0);
-        java.util.Arrays.fill(left.children, DEGREE, MAX_KEYS + 1, 0);
+        Arrays.fill(left.keys, left.count, MAX_KEYS, 0);
+        Arrays.fill(left.values, left.count, MAX_KEYS, 0);
+        Arrays.fill(left.children, DEGREE, MAX_KEYS + 1, 0);
 
         writeNode(left);
         writeNode(right);
@@ -231,6 +234,80 @@ public class Project3 {
         }
     }
 
+    static class Walk {
+        long nodes;
+        int leafDepth = -1;
+        boolean hasKey;
+        long previous;
+    }
+
+    void walk(long id, long parent, int depth, Walk state, Writer out) throws IOException {
+        if (depth >= Long.SIZE - Long.numberOfLeadingZeros(next)) {
+            throw invalid();
+        }
+        Node node = readNode(id, parent);
+        state.nodes++;
+        boolean leaf = node.children[0] == 0;
+        if (leaf) {
+            if (state.leafDepth >= 0 && state.leafDepth != depth) {
+                throw invalid();
+            }
+            state.leafDepth = depth;
+        }
+        for (int i = 0; i <= node.count; i++) {
+            long child = node.children[i];
+            if (leaf != (child == 0)) {
+                throw invalid();
+            }
+            if (!leaf) {
+                node = null;
+                walk(child, id, depth + 1, state, out);
+                node = readNode(id, parent);
+            }
+            if (i < node.count) {
+                long key = node.keys[i];
+                if (state.hasKey && Long.compareUnsigned(state.previous, key) >= 0) {
+                    throw invalid();
+                }
+                state.hasKey = true;
+                state.previous = key;
+                if (out != null) {
+                    out.write(pair(key, node.values[i]));
+                    out.write('\n');
+                }
+            }
+        }
+    }
+
+    void traverse(Writer out) throws IOException {
+        Walk state = new Walk();
+        if (root != 0) {
+            walk(root, 0, 0, state, out);
+        }
+        if (state.nodes != next - 1) {
+            throw invalid();
+        }
+    }
+
+    void load(Path csv) throws IOException {
+        try (BufferedReader in = Files.newBufferedReader(csv)) {
+            String line;
+            long row = 0;
+            while ((line = in.readLine()) != null) {
+                row++;
+                String[] fields = line.split(",", -1);
+                if (fields.length != 2) {
+                    throw new IllegalArgumentException("CSV line " + row + ": expected key,value");
+                }
+                try {
+                    insert(number(fields[0]), number(fields[1]));
+                } catch (IllegalArgumentException e) {
+                    throw new IllegalArgumentException("CSV line " + row + ": " + e.getMessage());
+                }
+            }
+        }
+    }
+
     static long number(String text) {
         String digits = text.trim();
         if (!digits.matches("[0-9]+")) {
@@ -252,31 +329,79 @@ public class Project3 {
             throw new IllegalArgumentException("Expected a command and an index filename");
         }
         String command = args[0];
+        int count;
+        switch (command) {
+            case "create":
+            case "print":
+                count = 2;
+                break;
+            case "search":
+            case "load":
+            case "extract":
+                count = 3;
+                break;
+            case "insert":
+                count = 4;
+                break;
+            default:
+                throw new IllegalArgumentException("Unknown command: " + command);
+        }
+        if (args.length != count) {
+            throw new IllegalArgumentException("Incorrect arguments for " + command);
+        }
         Path path = Path.of(args[1]);
-        if (command.equals("create") && args.length == 2) {
+        if (command.equals("create")) {
             create(path);
-        } else if (command.equals("insert") && args.length == 4) {
-            try (FileChannel file = FileChannel.open(path, StandardOpenOption.READ, StandardOpenOption.WRITE)) {
-                new Project3(file).insert(number(args[2]), number(args[3]));
+            return;
+        }
+
+        boolean writing = command.equals("insert") || command.equals("load");
+        StandardOpenOption mode = writing ? StandardOpenOption.WRITE : StandardOpenOption.READ;
+        try (FileChannel file = FileChannel.open(path, StandardOpenOption.READ, mode)) {
+            file.lock(0, Long.MAX_VALUE, !writing);
+            Project3 tree = new Project3(file);
+            if (command.equals("print")) {
+                BufferedWriter out = new BufferedWriter(new OutputStreamWriter(System.out));
+                tree.traverse(out);
+                out.flush();
+                return;
             }
-        } else if (command.equals("search") && args.length == 3) {
-            try (FileChannel file = FileChannel.open(path, StandardOpenOption.READ)) {
-                Project3 tree = new Project3(file);
-                long key = number(args[2]);
-                Long value = tree.search(key);
-                if (value == null) {
-                    throw new IllegalArgumentException("Key not found: " + args[2]);
-                }
-                System.out.println(pair(key, value));
+
+            tree.traverse(null);
+            switch (command) {
+                case "insert":
+                    tree.insert(number(args[2]), number(args[3]));
+                    break;
+                case "search":
+                    long key = number(args[2]);
+                    Long value = tree.search(key);
+                    if (value == null) {
+                        throw new IllegalArgumentException("Key not found: " + args[2]);
+                    }
+                    System.out.println(pair(key, value));
+                    break;
+                case "load":
+                    tree.load(Path.of(args[2]));
+                    break;
+                case "extract":
+                    try (BufferedWriter out = Files.newBufferedWriter(Path.of(args[2]),
+                            StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+                        tree.traverse(out);
+                    }
+                    break;
             }
-        } else {
-            throw new IllegalArgumentException("Unknown command or incorrect arguments");
         }
     }
 
     public static void main(String[] args) {
         try {
             run(args);
+        } catch (FileAlreadyExistsException e) {
+            System.err.println("Error: file already exists: " + e.getFile());
+            System.exit(1);
+        } catch (NoSuchFileException e) {
+            System.err.println("Error: file does not exist: " + e.getFile());
+            System.exit(1);
         } catch (IOException | IllegalArgumentException e) {
             System.err.println("Error: " + e.getMessage());
             System.exit(1);

@@ -21,3 +21,11 @@ Next, split full nodes before descending. Splitting an internal node moves ten c
 Inserted 2,300 ascending keys using the Java insertion method. A Python decoder followed the child block IDs, checked each parent ID and node's key count, and recovered all 2,300 pairs in order. All 255 nodes were reachable and every leaf was on the fourth level. A new launcher process found 2299,16093 after the writer closed. The reference files are still unavailable, so this checks the supplied file specification independently.
 
 The remaining commands need an ordered walk. A recursive call that holds its parent's node would exceed the memory limit in the four-level tree already tested. Save the block IDs and loop index on descent, release the node, and reread its block on return.
+
+## 9:06 p.m. | Implementation session close
+
+All six commands are in place. A load, print, extract, and reload check returned the same three pairs in sorted order, including a maximum unsigned value. A second extract to the same filename failed and preserved the first output. The compiler initially flagged an unused lock variable. The channel now holds the lock until it closes and javac --release 11 -Xlint:all is clean.
+
+## 9:06 p.m. | Verification session opening
+
+The ascending insertion check always split along the right edge. It could miss an error shifting a parent that already has children to the right of a split. Test shuffled and descending keys against a sorted map, inspect the resulting bytes independently, and try corrupting valid files. Capture stdout, stderr, and exit status separately so an error cannot pass as a printed pair. Check the ZIP from a fresh directory after writing the run instructions.

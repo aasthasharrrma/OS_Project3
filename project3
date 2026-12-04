@@ -1,2 +1,6 @@
 #!/bin/sh
-exec java -cp "$(dirname "$0")" Project3 "$@"
+dir=$(dirname "$0")
+if [ ! -f "$dir/Project3.class" ] || [ "$dir/Project3.java" -nt "$dir/Project3.class" ]; then
+    javac --release 11 "$dir/Project3.java" || exit 1
+fi
+exec java -cp "$dir" Project3 "$@"
