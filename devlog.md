@@ -35,3 +35,9 @@ The ascending insertion check always split along the right edge. It could miss a
 All eight local test groups passed. Each insertion order used 7,000 keys. The decoder checked every ID, parent link, record count, value, child range through ordered traversal, and leaf depth. Extracting each tree and loading the CSV into a new one reproduced every pair. The corruption tests changed fields on disk and checked that a failed insert preserved the damaged input. Twelve concurrent launcher processes inserted distinct keys into one file, and all twelve pairs survived.
 
 The Python harness starts a separate process for each CLI call. It reads normal output and diagnostics through separate pipes and waits for each exit code. This caught a distinction a text-only test would miss: searching an empty index must fail, while printing that index succeeds with the same empty stdout.
+
+## 9:09 p.m. | Verification session close
+
+Unzipped a test archive into a fresh directory. The executable launcher compiled the source on first use, created an index, and returned 15,100 after insertion. All eight independent test groups passed again from that copy. Git recognized the extracted repository and tracked both the source and this log. A separate run loaded 50,000 shuffled rows under a 16 MiB Java heap. Its extracted CSV matched the expected sorted bytes by SHA-256.
+
+These results cover the implementation and independent tests performed on December 3. The instructor's testing.sh, C reference implementation, and separate Git/Project Instructions PDF were absent from the supplied files and repository. Compatibility with those materials is still unverified.
