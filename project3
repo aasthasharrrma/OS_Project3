@@ -1,1 +1,2 @@
-#!/usr/bin/env python3
+#!/bin/sh
+exec java -cp "$(dirname "$0")" Project3 "$@"
