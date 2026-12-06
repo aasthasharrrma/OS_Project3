@@ -1,3 +1,4 @@
+import os
 import random
 import struct
 import subprocess
@@ -198,6 +199,121 @@ class ProjectTests(unittest.TestCase):
             self.assertEqual(self.index.read_bytes(), data)
         self.cli("extract", self.index, "output.csv", success=False)
         self.assertFalse((self.directory / "output.csv").exists())
+
+    def test_exact_root_split_at_unsigned_midpoint(self):
+        midpoint = 1 << 63
+        keys = list(range(midpoint - 9, midpoint + 10))
+        expected = {key: MAX - key for key in keys}
+        self.index.write_bytes(header(1, 2) + node(1, 0, list(expected.items())))
+        self.assertEqual(self.check_tree(expected), 1)
+        full_root = self.index.read_bytes()
+        self.cli("insert", self.index, midpoint, 0, success=False)
+        self.assertEqual(self.index.read_bytes(), full_root)
+        self.cli("insert", self.index, 0, MAX)
+        expected[0] = MAX
+        self.assertEqual(self.check_tree(expected), 2)
+        data = self.index.read_bytes()
+        _, root, next_block = struct.unpack_from(">8sQQ", data)
+        self.assertEqual(next_block, 4)
+        self.assertEqual(struct.unpack_from(">QQ", data, root * 512 + 16), (1, midpoint))
+        for key in (0, midpoint - 1, midpoint, midpoint + 1):
+            self.assertEqual(self.cli("search", self.index, key), f"{key},{expected[key]}\n")
+        self.cli("insert", self.index, midpoint, 123, success=False)
+        self.assertEqual(self.index.read_bytes(), data)
+
+    def test_nonzero_unused_fields_in_external_leaf(self):
+        data = bytearray(header(1, 2) + node(1, 0, [(3, 90)]))
+        data[24:512] = b"\xa5" * 488
+        for start, end in [(32, 176), (184, 328), (344, 488), (488, 512)]:
+            data[512 + start:512 + end] = b"\xa5" * (end - start)
+        self.index.write_bytes(data)
+        self.assertEqual(self.cli("print", self.index), "3,90\n")
+        self.cli("insert", self.index, 1, 20)
+        self.assertEqual(self.cli("print", self.index), "1,20\n3,90\n")
+        self.check_tree({1: 20, 3: 90})
+
+    def test_invalid_final_block_never_emits_pairs(self):
+        self.cli("create", self.index)
+        csv = self.directory / "wide.csv"
+        csv.write_text("".join(f"{k},{MAX - k}\n" for k in range(4000)))
+        self.cli("load", self.index, csv)
+        data = bytearray(self.index.read_bytes())
+        _, block, _ = struct.unpack_from(">8sQQ", data)
+        while True:
+            count, = struct.unpack_from(">Q", data, block * 512 + 16)
+            child, = struct.unpack_from(">Q", data, block * 512 + 328 + 8 * count)
+            if child == 0:
+                break
+            block = child
+        struct.pack_into(">Q", data, block * 512 + 8, 0)
+        self.index.write_bytes(data)
+        self.assertEqual(self.cli("print", self.index, success=False), "")
+        self.cli("extract", self.index, "partial.csv", success=False)
+        self.assertFalse((self.directory / "partial.csv").exists())
+        self.cli("load", self.index, csv, success=False)
+        self.assertEqual(self.index.read_bytes(), data)
+
+    def test_csv_controls_and_empty_load(self):
+        self.cli("create", self.index)
+        csv = self.directory / "input.csv"
+        before = self.index.read_bytes()
+        csv.write_bytes(b"")
+        self.cli("load", self.index, csv)
+        self.assertEqual(self.index.read_bytes(), before)
+        for row in (b"\x001,2\n", b"1,2\x00\n", b"1,\xff\n"):
+            csv.write_bytes(row)
+            self.cli("load", self.index, csv, success=False)
+            self.assertEqual(self.index.read_bytes(), before)
+        csv.write_bytes(b"  0001,\t0005  \r\n2,18446744073709551615")
+        self.cli("load", self.index, csv)
+        self.check_tree({1: 5, 2: MAX})
+
+    def test_protect_existing_paths_and_aliases(self):
+        path = self.directory / "index with spaces.idx"
+        path.write_bytes(fixture())
+        alias = self.directory / "alias.csv"
+        alias.symlink_to(path)
+        for target in (path, alias):
+            self.cli("create", target, success=False)
+            self.cli("extract", path, target, success=False)
+            self.assertEqual(path.read_bytes(), fixture())
+        self.assertTrue(alias.is_symlink())
+        self.cli("extract", path, "export with spaces.csv")
+        expected = "".join(f"{k},{7 * k}\n" for k in range(37))
+        self.assertEqual((self.directory / "export with spaces.csv").read_text(), expected)
+
+    def test_closed_stdout_pipe_reports_failure(self):
+        self.index.write_bytes(fixture())
+        for command in [("search", self.index, 0), ("print", self.index)]:
+            read_fd, write_fd = os.pipe()
+            os.close(read_fd)
+            with os.fdopen(write_fd, "wb") as output:
+                result = subprocess.run([str(PROJECT / "project3"), *map(str, command)],
+                                        stdout=output, stderr=subprocess.PIPE, timeout=30)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertTrue(result.stderr.strip())
+
+    def test_interleaved_restarts_with_full_width_keys(self):
+        rng = random.Random(1205)
+        keys = [0, MAX, (1 << 63) - 1, 1 << 63]
+        keys.extend(rng.sample(range(1, 100000), 60))
+        keys.extend(rng.getrandbits(64) for _ in range(436))
+        expected = {}
+        csv = self.directory / "batch.csv"
+        self.cli("create", self.index)
+        for offset in range(0, len(keys), 50):
+            batch = keys[offset:offset + 50]
+            values = {key: rng.getrandbits(64) for key in batch}
+            csv.write_text("".join(f"{k},{values[k]}\n" for k in batch[1:]))
+            self.cli("insert", self.index, batch[0], values[batch[0]])
+            self.cli("load", self.index, csv)
+            expected.update(values)
+            self.check_tree(expected)
+            key = rng.choice(list(expected))
+            self.assertEqual(self.cli("search", self.index, key), f"{key},{expected[key]}\n")
+            before = self.index.read_bytes()
+            self.cli("insert", self.index, key, 0, success=False)
+            self.assertEqual(self.index.read_bytes(), before)
 
     def test_overlapping_writer_processes(self):
         self.cli("create", self.index)

@@ -45,3 +45,7 @@ These results cover the implementation and independent tests performed on Decemb
 ## December 5, 2026 | Edge-case testing session opening
 
 The assignment folder contains the two PDFs. Page 1 of the rubric mentions a Bash comparison script and a C reference program, so today's checks will use the published format and independently constructed indexes. The December 3 suite exercised large trees, but most of its split tests used small positive keys and files written by this program. Codex will test the exact 19-to-20-key boundary, splits around the unsigned midpoint, unused bytes in externally written blocks, output from late-detected invalid files, and protection of existing index paths. Capture failures before changing the Java code and rerun the checks on the submission archive.
+
+### Reproduced four failures before editing the Java source
+
+An independently constructed leaf had valid active fields and nonzero bytes in unused slots. Its first print succeeded. Inserting a second pair made an old unused child slot active, and reopening the index then failed. A CSV number padded with a NUL byte also passed because String.trim() removed the control byte. A separate test damaged the rightmost leaf after loading 4,000 rows. Print reported failure only after earlier pairs had already reached stdout. Finally, a search writing to a pipe whose reader was closed returned success. In that test the parent closes the read end before starting Java, so the result does not depend on process scheduling.
