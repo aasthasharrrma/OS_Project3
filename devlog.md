@@ -41,3 +41,7 @@ The Python harness starts a separate process for each CLI call. It reads normal 
 Unzipped a test archive into a fresh directory. The executable launcher compiled the source on first use, created an index, and returned 15,100 after insertion. All eight independent test groups passed again from that copy. Git recognized the extracted repository and tracked both the source and this log. A separate run loaded 50,000 shuffled rows under a 16 MiB Java heap. Its extracted CSV matched the expected sorted bytes by SHA-256.
 
 These results cover the implementation and independent tests performed on December 3. The instructor's testing.sh, C reference implementation, and separate Git/Project Instructions PDF were absent from the supplied files and repository. Compatibility with those materials is still unverified.
+
+## December 5, 2026 | Edge-case testing session opening
+
+The assignment folder contains the two PDFs. Page 1 of the rubric mentions a Bash comparison script and a C reference program, so today's checks will use the published format and independently constructed indexes. The December 3 suite exercised large trees, but most of its split tests used small positive keys and files written by this program. Codex will test the exact 19-to-20-key boundary, splits around the unsigned midpoint, unused bytes in externally written blocks, output from late-detected invalid files, and protection of existing index paths. Capture failures before changing the Java code and rerun the checks on the submission archive.
