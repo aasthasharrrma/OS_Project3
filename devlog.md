@@ -55,3 +55,7 @@ An independently constructed leaf had valid active fields and nonzero bytes in u
 All four reproductions passed after the fixes. Leaf insertion now sets the newly active child pointer to zero. CSV parsing strips whitespace while preserving invalid control bytes for rejection. Print finishes validating the tree before emitting rows. Print and search check whether standard output accepted the data.
 
 The suite now has 17 test groups. The 19-to-20-pair test checks the promoted key at exactly 2^63, both child counts via the independent decoder, and a byte-for-byte comparison after duplicate insertion. Another test connected one print process to a separate load process through an OS pipe. Both exited successfully and the destination contained exactly 5,000 expected pairs. Tests also rejected an unreachable block and a tree whose leaves were at different depths.
+
+### Session close
+
+The 17 test groups passed again after extracting the repository into a fresh directory. Git verified the repository objects and reported a clean working tree. In a separate run with a 16 MiB Java heap, 150,000 distinct keys covered both halves of the unsigned 64-bit range. Every extracted line matched the independent sorted result, and eight searches from new JVM processes returned the expected values. Small fixtures exposed issues that the December 3 bulk tests missed, particularly the unused pointer field and late output failure.
