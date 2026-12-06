@@ -49,3 +49,9 @@ The assignment folder contains the two PDFs. Page 1 of the rubric mentions a Bas
 ### Reproduced four failures before editing the Java source
 
 An independently constructed leaf had valid active fields and nonzero bytes in unused slots. Its first print succeeded. Inserting a second pair made an old unused child slot active, and reopening the index then failed. A CSV number padded with a NUL byte also passed because String.trim() removed the control byte. A separate test damaged the rightmost leaf after loading 4,000 rows. Print reported failure only after earlier pairs had already reached stdout. Finally, a search writing to a pipe whose reader was closed returned success. In that test the parent closes the read end before starting Java, so the result does not depend on process scheduling.
+
+### Corrections and regression results
+
+All four reproductions passed after the fixes. Leaf insertion now sets the newly active child pointer to zero. CSV parsing strips whitespace while preserving invalid control bytes for rejection. Print finishes validating the tree before emitting rows. Print and search check whether standard output accepted the data.
+
+The suite now has 17 test groups. The 19-to-20-pair test checks the promoted key at exactly 2^63, both child counts via the independent decoder, and a byte-for-byte comparison after duplicate insertion. Another test connected one print process to a separate load process through an OS pipe. Both exited successfully and the destination contained exactly 5,000 expected pairs. Tests also rejected an unreachable block and a tree whose leaves were at different depths.

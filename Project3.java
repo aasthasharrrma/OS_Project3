@@ -228,6 +228,7 @@ public class Project3 {
         node.keys[pos] = key;
         node.values[pos] = value;
         node.count++;
+        node.children[node.count] = 0;
         writeNode(node);
         if (next != oldNext) {
             writeAt(0, header(root, next));
@@ -309,7 +310,7 @@ public class Project3 {
     }
 
     static long number(String text) {
-        String digits = text.trim();
+        String digits = text.strip();
         if (!digits.matches("[0-9]+")) {
             throw new IllegalArgumentException("Expected an unsigned decimal integer: " + text);
         }
@@ -360,15 +361,13 @@ public class Project3 {
         try (FileChannel file = FileChannel.open(path, StandardOpenOption.READ, mode)) {
             file.lock(0, Long.MAX_VALUE, !writing);
             Project3 tree = new Project3(file);
-            if (command.equals("print")) {
-                BufferedWriter out = new BufferedWriter(new OutputStreamWriter(System.out));
-                tree.traverse(out);
-                out.flush();
-                return;
-            }
-
             tree.traverse(null);
             switch (command) {
+                case "print":
+                    BufferedWriter stdout = new BufferedWriter(new OutputStreamWriter(System.out));
+                    tree.traverse(stdout);
+                    stdout.flush();
+                    break;
                 case "insert":
                     tree.insert(number(args[2]), number(args[3]));
                     break;
@@ -389,6 +388,9 @@ public class Project3 {
                         tree.traverse(out);
                     }
                     break;
+            }
+            if ((command.equals("print") || command.equals("search")) && System.out.checkError()) {
+                throw new IOException("Could not write to standard output");
             }
         }
     }

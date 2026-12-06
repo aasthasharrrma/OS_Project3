@@ -315,6 +315,43 @@ class ProjectTests(unittest.TestCase):
             self.cli("insert", self.index, key, 0, success=False)
             self.assertEqual(self.index.read_bytes(), before)
 
+    def test_pipe_print_into_another_load(self):
+        source = self.directory / "source.idx"
+        csv = self.directory / "source.csv"
+        expected = {key: MAX - key for key in range(5000)}
+        csv.write_text("".join(f"{k},{v}\n" for k, v in reversed(list(expected.items()))))
+        self.cli("create", source)
+        self.cli("load", source, csv)
+        self.cli("create", self.index)
+        with subprocess.Popen([str(PROJECT / "project3"), "print", str(source)],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE) as producer:
+            try:
+                consumer = subprocess.run([str(PROJECT / "project3"), "load", str(self.index),
+                                           "/dev/stdin"], stdin=producer.stdout, capture_output=True,
+                                          timeout=30)
+            finally:
+                producer.stdout.close()
+            producer.wait(timeout=30)
+            self.assertEqual((producer.returncode, producer.stderr.read()), (0, b""))
+        self.assertEqual((consumer.returncode, consumer.stdout, consumer.stderr), (0, b"", b""))
+        self.check_tree(expected)
+
+    def test_orphan_blocks_and_uneven_leaf_depths(self):
+        original = fixture()
+        orphan = header(3, 6) + original[512:] + node(5, 3, [(50 + k, k) for k in range(9)])
+        unbalanced = bytearray(header(3, 16) + original[512:4 * 512])
+        separators = [(100 + 10 * i, i) for i in range(10)]
+        unbalanced.extend(node(4, 3, separators, list(range(5, 16))))
+        for i in range(11):
+            first = 91 + 10 * i
+            unbalanced.extend(node(5 + i, 4, [(first + j, j) for j in range(9)]))
+        for data in [orphan, unbalanced]:
+            self.index.write_bytes(data)
+            self.cli("search", self.index, 0, success=False)
+            self.assertEqual(self.cli("print", self.index, success=False), "")
+            self.cli("insert", self.index, MAX, MAX, success=False)
+            self.assertEqual(self.index.read_bytes(), data)
+
     def test_overlapping_writer_processes(self):
         self.cli("create", self.index)
         processes = [subprocess.Popen([str(PROJECT / "project3"), "insert", str(self.index),
