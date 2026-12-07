@@ -59,3 +59,7 @@ The suite now has 17 test groups. The 19-to-20-pair test checks the promoted key
 ### Session close
 
 The 17 test groups passed again after extracting the repository into a fresh directory. Git verified the repository objects and reported a clean working tree. In a separate run with a 16 MiB Java heap, 150,000 distinct keys covered both halves of the unsigned 64-bit range. Every extracted line matched the independent sorted result, and eight searches from new JVM processes returned the expected values. Small fixtures exposed issues that the December 3 bulk tests missed, particularly the unused pointer field and late output failure.
+
+## December 6, 2026 | B-tree split and memory review
+
+Yesterday's tests compared saved pairs and found a bug in a formerly unused child slot. They did not directly measure how many node objects were live during insertion. Today's review will exercise a full root, internal child, and leaf on one insertion path. Compare the file before and after, verify the parent IDs of moved children, and measure live nodes in a temporary instrumented build. The submitted Java source will use the same simple implementation unless a check exposes a defect.
