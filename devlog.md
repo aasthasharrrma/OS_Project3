@@ -63,3 +63,11 @@ The 17 test groups passed again after extracting the repository into a fresh dir
 ## December 6, 2026 | B-tree split and memory review
 
 Yesterday's tests compared saved pairs and found a bug in a formerly unused child slot. They did not directly measure how many node objects were live during insertion. Today's review will exercise a full root, internal child, and leaf on one insertion path. Compare the file before and after, verify the parent IDs of moved children, and measure live nodes in a temporary instrumented build. The submitted Java source will use the same simple implementation unless a check exposes a defect.
+
+### Split and lookup results
+
+The new Python fixture builds an index independently from the Java writer. Its 231 nodes hold 2,109 pairs, with a full root, full rightmost internal node, and full rightmost leaf. One insert added four blocks and made the tree four levels tall. The decoder recovered all 2,110 pairs, verified parent links and a common leaf depth, and found the moved siblings' records and child pointers intact.
+
+In a temporary copy of the Java program, the Node constructor recorded weak references and requested garbage collection at each allocation. With the interpreter and serial garbage collector, the cascading insert made 474 node allocations over its lifetime and peaked at three simultaneously live node objects. The probe observed a peak of one during search, print, and extract and two in a subsequent three-row load. On reopening the four-level file, the separate integrity check read 469 nodes including parent rereads. After that check the lookup itself read one node for a key in the root and four for the largest key. The program's lookup and its whole-file validation have different costs.
+
+A trial checkout of December 3 commit b04e4fe contained both tracked source and devlog. Its launcher created an index and a new process recovered 15,100 after insertion. The prior-project archive contained only thread and semaphore examples, so the review required no imported code.

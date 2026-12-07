@@ -31,6 +31,31 @@ def fixture():
             + node(3, 0, [pairs[12], pairs[25]], [1, 2, 4]) + node(4, 3, pairs[26:]))
 
 
+def full_right_path():
+    blocks = [b""]
+    pairs = {}
+
+    def build(parent, level, rightmost):
+        block_id = len(blocks)
+        blocks.append(b"")
+        count = 19 if rightmost else 9
+        entries = []
+        children = []
+        for i in range(count + 1):
+            if level > 1:
+                children.append(build(block_id, level - 1, rightmost and i == count))
+            if i < count:
+                key = 2 * len(pairs)
+                pairs[key] = MAX - key
+                entries.append((key, pairs[key]))
+        blocks[block_id] = node(block_id, parent, entries, children)
+        return block_id
+
+    root = build(0, 3, True)
+    blocks[0] = header(root, len(blocks))
+    return b"".join(blocks), pairs
+
+
 class ProjectTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -199,6 +224,27 @@ class ProjectTests(unittest.TestCase):
             self.assertEqual(self.index.read_bytes(), data)
         self.cli("extract", self.index, "output.csv", success=False)
         self.assertFalse((self.directory / "output.csv").exists())
+
+    def test_one_insert_splits_three_levels(self):
+        original, expected = full_right_path()
+        self.index.write_bytes(original)
+        self.assertEqual(self.check_tree(expected), 3)
+        self.cli("insert", self.index, MAX, 0)
+        expected[MAX] = 0
+        self.assertEqual(self.check_tree(expected), 4)
+        updated = self.index.read_bytes()
+        self.assertEqual(len(updated), len(original) + 4 * 512)
+        parent = 1
+        for _ in range(2):
+            children = struct.unpack_from(">20Q", original, parent * 512 + 328)
+            for block in children[10:19]:
+                offset = block * 512
+                new_parent, = struct.unpack_from(">Q", updated, offset + 8)
+                self.assertNotEqual(new_parent, parent)
+                self.assertEqual(updated[offset + 16:offset + 512], original[offset + 16:offset + 512])
+            parent = children[-1]
+        for key in (0, 18, max(k for k in expected if k < MAX), MAX):
+            self.assertEqual(self.cli("search", self.index, key), f"{key},{expected[key]}\n")
 
     def test_exact_root_split_at_unsigned_midpoint(self):
         midpoint = 1 << 63
