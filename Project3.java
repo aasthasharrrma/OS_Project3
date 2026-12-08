@@ -40,6 +40,16 @@ public class Project3 {
             }
             return i;
         }
+
+        void insertPair(int slot, long key, long value) {
+            for (int i = count; i > slot; i--) {
+                keys[i] = keys[i - 1];
+                values[i] = values[i - 1];
+            }
+            keys[slot] = key;
+            values[slot] = value;
+            count++;
+        }
     }
 
     final FileChannel file;
@@ -169,14 +179,10 @@ public class Project3 {
         }
 
         for (int i = parent.count; i > slot; i--) {
-            parent.keys[i] = parent.keys[i - 1];
-            parent.values[i] = parent.values[i - 1];
             parent.children[i + 1] = parent.children[i];
         }
-        parent.keys[slot] = left.keys[DEGREE - 1];
-        parent.values[slot] = left.values[DEGREE - 1];
+        parent.insertPair(slot, left.keys[DEGREE - 1], left.values[DEGREE - 1]);
         parent.children[slot + 1] = right.id;
-        parent.count++;
         left.count = DEGREE - 1;
         Arrays.fill(left.keys, left.count, MAX_KEYS, 0);
         Arrays.fill(left.values, left.count, MAX_KEYS, 0);
@@ -220,14 +226,7 @@ public class Project3 {
             node = child;
         }
 
-        int pos = node.position(key);
-        for (int i = node.count; i > pos; i--) {
-            node.keys[i] = node.keys[i - 1];
-            node.values[i] = node.values[i - 1];
-        }
-        node.keys[pos] = key;
-        node.values[pos] = value;
-        node.count++;
+        node.insertPair(node.position(key), key, value);
         node.children[node.count] = 0;
         writeNode(node);
         if (next != oldNext) {

@@ -83,3 +83,11 @@ Two sessions are planned before the December 9 deadline. For the first, trace a 
 Yesterday's large fixture checked three splits in one insertion. Today, use a small tree that can be checked by hand. Start with keys 10 through 190 in steps of 10 and give each key the value key + 1. Before inserting 95, block 1 should hold all 19 pairs. The split should promote the tenth pair, 100,101, into new root block 2. Block 1 should then hold 10 through 90 and 95, and block 3 should hold 110 through 190. The searches for 95, 100, and 110 should visit blocks 2 then 1, block 2 alone, and blocks 2 then 3, respectively. Check these predictions against the index bytes and the actual lookup path.
 
 Review the implementation for comments and duplicated insertion logic, then run the packaged tests.
+
+### Trace results and session close
+
+The independent block reader found the predicted pair 100,101 in block 2 and child pointers 1 and 3. A temporary build printed each block read by the search method. Searching for 95 visited 2 then 1 and returned 96. Searching for 100 stopped in 2 and returned 101. Searching for 110 visited 2 then 3 and returned 111. The missing key 99 followed the left branch and ended there.
+
+Leaf insertion and promotion into a parent both shifted keys and values to make room. They now use one insertPair method so the shifts and count update stay together. The hand-traced index was byte-identical before and after the edit. A second comparison inserted 12,000 shuffled pairs with unsigned 64-bit keys. Both builds produced the same 925 index blocks, and both CSV exports matched the independently sorted rows.
+
+All 18 test groups passed. The Java source, Python tests, and shell launcher contain no explanatory comments. The launcher starts with its shell interpreter directive. The remaining planned session is the final submission rehearsal.
