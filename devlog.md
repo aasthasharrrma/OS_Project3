@@ -77,3 +77,9 @@ A trial checkout of December 3 commit b04e4fe contained both tracked source and 
 All 18 independent test groups passed from an extracted repository with a clean working tree. The new test covered three splits in one insertion and checked the bytes in moved siblings. The observed three-node peak agreed with the split method's three node references. This session added a regression test and left the Java implementation as tested.
 
 Two sessions are planned before the December 9 deadline. For the first, trace a small split by hand, predict the promoted key and the search paths for keys on either side, then compare those predictions to the stored block IDs. For the second, rehearse grading from the final ZIP in a clean directory. Run the six command examples, compare print and extract, rerun the suite, and verify the committed source and devlog against the final GitHub revision. Record the actual outcomes when those sessions take place.
+
+## December 7, 2026 | Hand trace and code review
+
+Yesterday's large fixture checked three splits in one insertion. Today, use a small tree that can be checked by hand. Start with keys 10 through 190 in steps of 10 and give each key the value key + 1. Before inserting 95, block 1 should hold all 19 pairs. The split should promote the tenth pair, 100,101, into new root block 2. Block 1 should then hold 10 through 90 and 95, and block 3 should hold 110 through 190. The searches for 95, 100, and 110 should visit blocks 2 then 1, block 2 alone, and blocks 2 then 3, respectively. Check these predictions against the index bytes and the actual lookup path.
+
+Review the implementation for comments and duplicated insertion logic, then run the packaged tests.
