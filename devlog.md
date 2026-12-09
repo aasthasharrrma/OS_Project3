@@ -73,3 +73,9 @@ All 18 test groups passed. The Java source, Python tests, and shell launcher con
 ## December 8, 2026 | Final submission rehearsal
 
 Yesterday's trace checked insertion and lookup. Today's question is whether someone receiving only the ZIP can reproduce the results. Start in a fresh directory, run all six assignment commands from the archived launcher, and compare the printed and extracted pairs against an independently written answer. Then run the full suite, inspect the tracked files and commit history, and check that the ZIP opens as a clean Git repository.
+
+### Rehearsal results and session close
+
+The archived launcher compiled the Java source on first use in a fresh directory whose name contained a space. Separate command invocations created an index, inserted 15,100, and found it after reopening the file. Loading 22,8 and 4,90 produced the expected three rows in ascending key order. Print and extract matched the expected bytes, and loading the export into a second index reproduced them.
+
+Recreating the existing index and extracting over the existing CSV both failed and preserved the original bytes. A search for missing key 16 produced a diagnostic and a nonzero exit status. All 18 independent test groups passed from the extracted repository. Git verified the repository objects, the executable launcher, and the tracked Java source and devlog. The working tree was clean after testing. The rehearsal required no changes to the program.
