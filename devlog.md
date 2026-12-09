@@ -1,46 +1,24 @@
 # Project 3 development log
 
-## December 3, 2026, 8:59 p.m. Central | Implementation session opening
+## December 3, 2026 | Implementation and verification
 
-Codex is implementing and testing the program in this session. The two supplied PDFs define the commands, block layout, and grading criteria. The separate course Git instructions, reference implementation, and testing.sh were requested. This log records the work as it happens.
+### Implementation session opening
 
-Start with the header, node layout, create, and search. Test the bytes by reading them independently before implementing insertion. A key of zero must remain distinguishable from an unused key slot, so the reader must use the stored count. Each command will open the index afresh. An insert in one process has to be visible to a search in a new process.
+Codex began with the file header, node layout, and search. The first check was whether a fresh process could read an index written by another, including a record with key zero. The node's stored count distinguishes that record from an unused slot. The Java implementation built on the repository's initial README commit and used ByteBuffer for big-endian fields and FileChannel for direct block access.
 
-## 9:02 p.m. | Language and repository choice
+### Implementation results
 
-The user specified Java and supplied the repository URL after the opening entry. The remote contains a README and one initial commit. The working copy now builds on that commit. Use Java's ByteBuffer for the fixed-width big-endian records and FileChannel for seeking directly to a block. The project3 executable will launch the compiled Java class.
+An independent Python fixture verified the 512-byte header and searches for 0, 42, and the maximum unsigned 64-bit key. After inserting 2,300 ascending keys, the decoder recovered every pair in order across 255 nodes, with every leaf at the fourth level. During a split the program updated moved children's parent IDs directly on disk. During traversal it released the parent node before descending and reread it on return. These choices kept whole nodes out of the recursive call stack.
 
-## 9:03 p.m. | Header and search check
+All six commands worked in the initial round trip. A second extract preserved the existing output, and the compiler's unused lock-variable warning was resolved by holding the lock on the file channel until close.
 
-Compiled with javac --release 11 -Xlint:all. A Python check compared the entire empty file to a separately packed 512-byte header. It then built a leaf with keys 0, 42, and 18446744073709551615. Separate Java search processes found all three values and reported the missing key. Creating over the index failed and left its bytes intact.
+### Verification session opening
 
-Next, split full nodes before descending. Splitting an internal node moves ten children to the new right sibling. Updating each moved child's parent field by seeking to its second eight-byte field avoids loading a fourth node alongside the parent and its two children.
+Ascending keys filled the right edge of the tree. The next checks used descending and shuffled keys to exercise other split positions, and deliberately damaged files to test error handling. The test harness captured standard output, standard error, and each process's exit status separately. Both an empty print and a missing-key search can produce no output on stdout, but only the print should succeed.
 
-## 9:04 p.m. | Insertion checkpoint
+### Verification results
 
-Inserted 2,300 ascending keys using the Java insertion method. A Python decoder followed the child block IDs, checked each parent ID and node's key count, and recovered all 2,300 pairs in order. All 255 nodes were reachable and every leaf was on the fourth level. A new launcher process found 2299,16093 after the writer closed. The reference files are still unavailable, so this checks the supplied file specification independently.
-
-The remaining commands need an ordered walk. A recursive call that holds its parent's node would exceed the memory limit in the four-level tree already tested. Save the block IDs and loop index on descent, release the node, and reread its block on return.
-
-## 9:06 p.m. | Implementation session close
-
-All six commands are in place. A load, print, extract, and reload check returned the same three pairs in sorted order, including a maximum unsigned value. A second extract to the same filename failed and preserved the first output. The compiler initially flagged an unused lock variable. The channel now holds the lock until it closes and javac --release 11 -Xlint:all is clean.
-
-## 9:06 p.m. | Verification session opening
-
-The ascending insertion check always split along the right edge. It could miss an error shifting a parent that already has children to the right of a split. Test shuffled and descending keys against a sorted map, inspect the resulting bytes independently, and try corrupting valid files. Capture stdout, stderr, and exit status separately so an error cannot pass as a printed pair. Check the ZIP from a fresh directory after writing the run instructions.
-
-## 9:08 p.m. | Independent test results
-
-All eight local test groups passed. Each insertion order used 7,000 keys. The decoder checked every ID, parent link, record count, value, child range through ordered traversal, and leaf depth. Extracting each tree and loading the CSV into a new one reproduced every pair. The corruption tests changed fields on disk and checked that a failed insert preserved the damaged input. Twelve concurrent launcher processes inserted distinct keys into one file, and all twelve pairs survived.
-
-The Python harness starts a separate process for each CLI call. It reads normal output and diagnostics through separate pipes and waits for each exit code. This caught a distinction a text-only test would miss: searching an empty index must fail, while printing that index succeeds with the same empty stdout.
-
-## 9:09 p.m. | Verification session close
-
-Unzipped a test archive into a fresh directory. The executable launcher compiled the source on first use, created an index, and returned 15,100 after insertion. All eight independent test groups passed again from that copy. Git recognized the extracted repository and tracked both the source and this log. A separate run loaded 50,000 shuffled rows under a 16 MiB Java heap. Its extracted CSV matched the expected sorted bytes by SHA-256.
-
-These results cover the implementation and independent tests performed on December 3. The instructor's testing.sh, C reference implementation, and separate Git/Project Instructions PDF were absent from the supplied files and repository. Compatibility with those materials is still unverified.
+All eight original test groups passed, including 7,000-key insertion orders, extract and reload, corrupt indexes, and twelve simultaneous writer processes. The suite passed again from a freshly extracted ZIP containing the tracked source and devlog. A separate load of 50,000 shuffled rows under a 16 MiB heap produced the expected sorted CSV checksum.
 
 ## December 5, 2026 | Edge-case testing session opening
 
@@ -91,3 +69,7 @@ The independent block reader found the predicted pair 100,101 in block 2 and chi
 Leaf insertion and promotion into a parent both shifted keys and values to make room. They now use one insertPair method so the shifts and count update stay together. The hand-traced index was byte-identical before and after the edit. A second comparison inserted 12,000 shuffled pairs with unsigned 64-bit keys. Both builds produced the same 925 index blocks, and both CSV exports matched the independently sorted rows.
 
 All 18 test groups passed. The Java source, Python tests, and shell launcher contain no explanatory comments. The launcher starts with its shell interpreter directive. The remaining planned session is the final submission rehearsal.
+
+## December 8, 2026 | Final submission rehearsal
+
+Yesterday's trace checked insertion and lookup. Today's question is whether someone receiving only the ZIP can reproduce the results. Start in a fresh directory, run all six assignment commands from the archived launcher, and compare the printed and extracted pairs against an independently written answer. Then run the full suite, inspect the tracked files and commit history, and check that the ZIP opens as a clean Git repository.
